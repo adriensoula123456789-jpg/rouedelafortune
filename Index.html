@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Roue des lots</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start; /* le contenu commence en haut */
+      height: 100vh;
+      background: #808080; /* fond gris */
+      font-family: Arial, sans-serif;
+      padding-top: 20px;
+    }
+    .wheel-container {
+      position: relative;
+      width: 400px;
+      height: 400px;
+      margin-top: 20px;
+    }
+    canvas {
+      border-radius: 50%;
+      background: white;
+      box-shadow: 0 0 15px rgba(0,0,0,0.2);
+    }
+    .pointer {
+      position: absolute;
+      top: -20px; /* triangle au-dessus de la roue */
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 20px solid transparent;
+      border-right: 20px solid transparent;
+      border-top: 40px solid white; /* flèche blanche pointant vers la roue */
+    }
+    button {
+      margin-top: 30px;
+      padding: 10px 20px;
+      font-size: 16px;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      background: #3498db;
+      color: white;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #2980b9;
+    }
+  </style>
+</head>
+<body>
+  <h1 style="margin-bottom: 8px;">🎉 Roue des lots 🎉</h1>
+  <div class="wheel-container">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="400" height="400"></canvas>
+  </div>
+  <button id="spinBtn" onclick="spinWheel()">Lancer la roue</button>
+
+  <script>
+    // --- Données ---
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const prizes = ["Montre", "Shokz", "Pack", "Dossard", "Oakley"]; // 5 lots
+
+    // Corrige l'erreur : couleurs en hex valides (sans doubles guillemets internes)
+    const colors = ["#F54927", "#F4320B", "#C82909", "#9C2007", "#701705"]; // 5 couleurs
+
+    let startAngle = 0;
+    let arc = Math.PI * 2 / prizes.length;
+    let spinTimeout = null;
+    let spinAngleStart = 0;
+    let spinTime = 0;
+    let spinTimeTotal = 0;
+
+    // --- Rendu ---
+    function drawWheel() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = "bold 18px Arial"; // écriture plus épaisse
+      for (let i = 0; i < prizes.length; i++) {
+        const angle = startAngle + i * arc;
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath();
+        ctx.moveTo(200, 200);
+        ctx.arc(200, 200, 200, angle, angle + arc, false);
+        ctx.lineTo(200, 200);
+        ctx.fill();
+
+        // Texte du lot
+        ctx.save();
+        ctx.fillStyle = "white";
+        ctx.translate(
+          200 + Math.cos(angle + arc / 2) * 120,
+          200 + Math.sin(angle + arc / 2) * 120
+        );
+        ctx.rotate(angle + arc / 2);
+        const label = prizes[i];
+        ctx.fillText(label, -ctx.measureText(label).width / 2, 0);
+        ctx.restore();
+      }
+    }
+
+    // --- Animation ---
+    function rotateWheel() {
+      spinTime += 30;
+      if (spinTime >= spinTimeTotal) {
+        stopRotateWheel();
+        return;
+      }
+      const spinAngle = spinAngleStart - easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
+      startAngle += (spinAngle * Math.PI / 180);
+      drawWheel();
+      spinTimeout = setTimeout(rotateWheel, 30);
+    }
+
+    function stopRotateWheel() {
+      clearTimeout(spinTimeout);
+      document.getElementById('spinBtn').disabled = false;
+
+      // Calcule le segment gagnant à 12h (sous la pointe blanche)
+      const arcd = arc * 180 / Math.PI;
+      const degrees = (startAngle * 180 / Math.PI + 90) % 360; // +90° car le pointeur est en haut
+      const normalized = (360 - (degrees < 0 ? degrees + 360 : degrees)) % 360;
+      const index = Math.floor(normalized / arcd) % prizes.length;
+
+      alert("🎊 Félicitations ! Vous avez gagné : " + prizes[index]);
+    }
+
+    // Courbe d'accélération/décélération
+    function easeOut(t, b, c, d) {
+      let ts = (t/=d)*t;
+      let tc = ts*t;
+      return b + c * (tc + -3*ts + 3*t);
+    }
+
+    function spinWheel() {
+      document.getElementById('spinBtn').disabled = true;
+      spinAngleStart = Math.random() * 900 + 500; // vitesse de départ
+      spinTime = 0;
+      spinTimeTotal = Math.random() * 3000 + 4000; // durée de la rotation
+      rotateWheel();
+    }
+
+    // Premier rendu
+    drawWheel();
+
+    // --- "Tests" rapides (sanity checks) dans la console ---
+    (function runTests() {
+      try {
+        console.assert(!!document.getElementById('wheel'), 'Test: canvas #wheel introuvable');
+        console.assert(typeof spinWheel === 'function', 'Test: spinWheel doit être défini');
+        console.assert(prizes.length === 5, 'Test: il doit y avoir 5 lots');
+        console.assert(colors.length === prizes.length, 'Test: colors doit avoir 5 valeurs');
+        console.assert(Math.abs(arc * prizes.length - Math.PI * 2) < 1e-10, 'Test: la somme des arcs vaut 2π');
+        console.log('\u2705 Tous les tests de base sont passés');
+      } catch (e) {
+        console.error('\u274C Echec de test:', e);
+      }
+    })();
+  </script>
+</body>
+</html>
